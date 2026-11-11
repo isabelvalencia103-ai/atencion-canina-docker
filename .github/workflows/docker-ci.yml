@@ -1,0 +1,46 @@
+name: Docker CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  construir-y-probar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v7
+
+      - name: Crear .env de prueba a partir de .env.example
+        run: cp .env.example .env
+
+      - name: Validar docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Revisar sintaxis de los archivos PHP
+        run: docker run --rm -v "$PWD/app:/app" php:8.3-apache sh -c 'for f in /app/src/*.php /app/crear-admin.php; do php -l "$f" || exit 1; done'
+
+      - name: Construir las imagenes
+        run: docker compose build
+
+      - name: Levantar los contenedores y esperar a que esten sanos
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Ver contenedores y red
+        run: |
+          docker compose ps
+          docker network inspect red-canina --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
+
+      - name: Probar la comunicacion de ida y vuelta
+        run: bash scripts/probar-comunicacion.sh
+
+      - name: Mostrar logs si algo fallo
+        if: failure()
+        run: docker compose logs
+
+      - name: Apagar y limpiar
+        if: always()
+        run: docker compose down -v
