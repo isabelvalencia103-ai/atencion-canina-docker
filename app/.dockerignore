@@ -1,0 +1,14 @@
+# Archivos que NO deben entrar a la imagen
+.env
+.env.*
+.git/
+.gitignore
+.gitattributes
+Dockerfile
+.dockerignore
+*.md
+*.sql
+*.log
+**/reset_admin.php
+**/.DS_Store
+**/Thumbs.db
