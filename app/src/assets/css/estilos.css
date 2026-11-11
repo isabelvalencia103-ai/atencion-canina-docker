@@ -1,0 +1,276 @@
+body {
+    font-family: Arial, sans-serif;
+    background: #f6f2f6;
+    margin: 0;
+    padding: 0;
+    color: #5a4560;
+}
+
+.contenedor {
+    width: 95%;
+    max-width: 1250px;
+    margin: 20px auto;
+}
+
+.topbar {
+    background: white;
+    border-radius: 18px;
+    padding: 16px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    margin-bottom: 18px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.brand img {
+    width: 65px;
+    height: auto;
+    object-fit: contain;
+}
+
+.brand-text h1 {
+    margin: 0;
+    font-size: 28px;
+    color: #6c5472;
+}
+
+.brand-text p {
+    margin: 4px 0 0 0;
+    color: #8b6f91;
+    font-size: 15px;
+}
+
+.btn-logout {
+    background: #d8bfd8;
+    color: #3d2f42;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 12px;
+    text-decoration: none;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+.btn-logout:hover {
+    background: #c9a8c9;
+}
+
+.banner-box {
+    margin-bottom: 18px;
+}
+
+.banner-box img {
+    width: 100%;
+    max-height: 320px;
+    object-fit: cover;
+    border-radius: 20px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+}
+
+.menu-card {
+    background: white;
+    border-radius: 16px;
+    padding: 18px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    transition: 0.3s;
+}
+
+.menu-card:hover {
+    transform: translateY(-3px);
+}
+
+.menu-card a {
+    text-decoration: none;
+    color: #5a4560;
+    font-weight: bold;
+    font-size: 16px;
+    display: block;
+}
+
+.form-box {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    max-width: 900px;
+    margin: auto;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+}
+
+.form-box h2 {
+    text-align: center;
+    color: #6c5472;
+    margin-bottom: 25px;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 13px;
+    margin-top: 6px;
+    margin-bottom: 18px;
+    border: 1px solid #d8c9d8;
+    border-radius: 10px;
+    font-size: 15px;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+button, .btn {
+    background: #d8bfd8;
+    color: #3d2f42;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-weight: bold;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: 0.3s;
+}
+
+button:hover, .btn:hover {
+    background: #c9a8c9;
+}
+
+.btn-soft {
+    background: #eee;
+    color: #000;
+}
+
+.tabla-box {
+    background: white;
+    padding: 25px;
+    border-radius: 20px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+table th {
+    background: #d8bfd8;
+    color: #3d2f42;
+    padding: 12px;
+    text-align: center;
+    font-size: 14px;
+}
+
+table td {
+    padding: 12px;
+    border-bottom: 1px solid #eee;
+    text-align: center;
+    font-size: 14px;
+}
+
+.login-logo {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.login-logo img {
+    width: 140px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.center-box {
+    max-width: 500px;
+    margin: 60px auto;
+}
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.form-actions .btn,
+.form-actions button {
+    width: auto;
+}
+
+.filtros-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.badge-ok {
+    color: #1b7f3b;
+    font-weight: bold;
+}
+
+.badge-warn {
+    color: #b06a00;
+    font-weight: bold;
+}
+
+.badge-danger {
+    color: #b00020;
+    font-weight: bold;
+}
+
+.info-box {
+    background: #fff;
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    line-height: 1.8;
+}
+
+.horarios {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 15px;
+    margin-bottom: 25px;
+}
+
+.slot {
+    padding: 12px;
+    border-radius: 10px;
+    text-align: center;
+    font-weight: bold;
+}
+
+.libre {
+    background: #d9f2d9;
+    color: #1b7f3b;
+}
+
+.ocupado {
+    background: #f7d6d6;
+    color: #b00020;
+}
+
+.msg {
+    text-align: center;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+.msg.ok {
+    color: #1b7f3b;
+}
+
+.msg.error {
+    color: #b00020;
+}

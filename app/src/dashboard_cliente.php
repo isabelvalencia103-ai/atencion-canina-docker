@@ -1,0 +1,46 @@
+<?php
+session_start();
+
+if (!isset($_SESSION["id_usuario"]) || $_SESSION["rol"] !== "cliente") {
+    header("Location: login.php");
+    exit();
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Cliente</title>
+    <link rel="stylesheet" href="assets/css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor">
+
+    <div class="topbar">
+        <div class="brand">
+            <img src="assets/img/logo.png" alt="Logo Atención Canina">
+            <div class="brand-text">
+                <h1>Panel Cliente</h1>
+                <p>Bienvenida, <?php echo htmlspecialchars($_SESSION["nombre"]); ?></p>
+            </div>
+        </div>
+
+        <a href="logout.php" class="btn-logout">Cerrar Sesión</a>
+    </div>
+
+    <div class="banner-box">
+        <img src="assets/img/banner.png" alt="Banner Atención Canina">
+    </div>
+
+    <div class="menu-grid">
+        <div class="menu-card"><a href="book_my_appointment.php">Agendar mi cita</a></div>
+        <div class="menu-card"><a href="my_appointments.php">Mis Citas</a></div>
+        <div class="menu-card"><a href="my_invoices.php">Mis Facturas</a></div>
+    </div>
+
+</div>
+
+</body>
+</html>
