@@ -1,0 +1,12 @@
+# Secretos: nunca al repositorio
+.env
+
+# Script antiguo que reseteaba la contrasena con la clave escrita en el codigo
+reset_admin.php
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
