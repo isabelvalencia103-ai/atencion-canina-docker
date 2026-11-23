@@ -1,0 +1,25 @@
+name: jenkins-canina
+
+services:
+  jenkins:
+    build: .
+    image: jenkins-canina:1.0
+    container_name: jenkins-canina
+    # Laboratorio local: se ejecuta como root para poder usar el socket de Docker del equipo.
+    # En produccion se usarian agentes separados o Docker-in-Docker.
+    user: root
+    ports:
+      # 8081 en el equipo, porque el 8080 lo usa la app de Atencion Canina
+      - "8081:8080"
+    # Usuario de Jenkins y claves de las credenciales (archivo .env, no se sube)
+    env_file: .env
+    volumes:
+      # Volumen: configuracion, jobs e historial de builds sobreviven a reinicios
+      - jenkins_home:/var/jenkins_home
+      # Socket de Docker: Jenkins construye y levanta los contenedores en el Docker del equipo
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  jenkins_home:
+    name: jenkins_home_canina

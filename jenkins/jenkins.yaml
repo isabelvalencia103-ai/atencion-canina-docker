@@ -1,0 +1,60 @@
+# Configuracion de Jenkins como codigo (plugin Configuration as Code).
+# Los valores ${...} se leen del archivo jenkins/.env, que NO se sube al repositorio.
+jenkins:
+  systemMessage: "Jenkins de Atención Canina: integración continua de la Entrega 2 (configurado como código)."
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+# Credenciales guardadas en Jenkins (cifradas). El Jenkinsfile solo usa sus IDs.
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "mysql-root-password"
+              description: "Clave root de MySQL para el pipeline"
+              secret: "${CI_MYSQL_ROOT_PASSWORD}"
+          - string:
+              scope: GLOBAL
+              id: "mysql-password"
+              description: "Clave del usuario de la app en MySQL para el pipeline"
+              secret: "${CI_MYSQL_PASSWORD}"
+          - string:
+              scope: GLOBAL
+              id: "admin-password"
+              description: "Clave del administrador de Atención Canina para el pipeline"
+              secret: "${CI_ADMIN_PASSWORD}"
+
+unclassified:
+  location:
+    url: "http://localhost:8081/"
+
+# Job del pipeline: toma el Jenkinsfile del repositorio de GitHub
+jobs:
+  - script: >
+      pipelineJob('atencion-canina') {
+        description('Pipeline de Atención Canina: Checkout, Build y Test de los dos contenedores. Se dispara con Poll SCM cada 2 minutos.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/isabelvalencia103-ai/atencion-canina-docker.git')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
