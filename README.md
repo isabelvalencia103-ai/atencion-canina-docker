@@ -25,7 +25,7 @@ flowchart LR
 | Servicio | Imagen | Papel | Puerto |
 | --- | --- | --- | --- |
 | `app` | `atencion-canina-app:1.0` (construida desde `php:8.3-apache`) | Aplicación web: login, citas, caninos, facturas | 8080 del equipo → 80 del contenedor |
-| `db` | `mysql:8.4` (oficial) | Base de datos con volumen persistente | 3306 solo dentro de la red |
+| `db` | `atencion-canina-db:1.0` (construida desde `mysql:8.4`) | Base de datos con esquema inicial y volumen persistente | 3306 solo dentro de la red |
 
 ## Estructura
 
@@ -42,14 +42,24 @@ atencion-canina-docker/
 │   ├── Dockerfile              # Imagen de la aplicación
 │   └── .dockerignore           # Archivos excluidos de la imagen
 ├── db/                         # Servicio 2: base de datos
+│   ├── Dockerfile              # Imagen de MySQL con el esquema incluido
 │   └── init/
 │       ├── 01-esquema.sql      # Tablas
 │       └── 02-datos-iniciales.sql  # Veterinarios, motivos y servicios
+├── jenkins/                    # Servidor Jenkins (Entrega 2), configurado como código
+│   ├── Dockerfile              # jenkins/jenkins:lts-jdk21 + cliente de Docker + plugins
+│   ├── plugins.txt             # Git/GitHub, Pipeline, Docker Pipeline, credenciales...
+│   ├── jenkins.yaml            # Usuario, credenciales y job (JCasC)
+│   ├── docker-compose.yml      # Levanta Jenkins en http://localhost:8081
+│   └── .env.example            # Plantilla de claves de Jenkins (sin secretos reales)
 ├── scripts/
-│   └── probar-comunicacion.sh  # Prueba de ida y vuelta entre contenedores
+│   ├── probar-comunicacion.sh  # Prueba de ida y vuelta desde el equipo
+│   └── prueba-ci.sh            # Prueba de ida y vuelta para Jenkins
 ├── .github/workflows/
-│   └── docker-ci.yml           # Pipeline: construye y prueba en cada push y PR
+│   └── docker-ci.yml           # Pipeline de GitHub Actions
+├── Jenkinsfile                 # Pipeline de Jenkins: Checkout, Build, Test y post
 ├── docker-compose.yml          # Orquestación de los dos servicios
+├── docker-compose.ci.yml       # Red y volumen propios para el pipeline de Jenkins
 ├── .env.example                # Plantilla de variables (sin secretos reales)
 └── .gitignore                  # Excluye .env del repositorio
 ```
@@ -109,8 +119,8 @@ También se puede abrir <http://localhost:8080/estado.php> en el navegador.
 
 ## Buenas prácticas y seguridad
 
-- Imágenes base oficiales con versión fija (`php:8.3-apache`, `mysql:8.4`), nunca `latest`.
-- Ninguna contraseña en el código: `conexion.php` lee la conexión de variables de entorno, y las claves viven en `.env`, que está en `.gitignore`. El repositorio incluye `.env.example`.
+- Imágenes base oficiales con versión fija (`php:8.3-apache`, `mysql:8.4`, `jenkins/jenkins:lts-jdk21`), nunca `latest`.
+- Ninguna contraseña en el código ni en `docker-compose.yml`: los dos servicios cargan sus credenciales con `env_file: .env`, y `conexion.php` las lee de variables de entorno. El archivo `.env` está en `.gitignore` y nunca se sube; el repositorio incluye `.env.example` como plantilla.
 - Se eliminó `reset_admin.php`, que tenía una contraseña escrita en el código. El administrador se crea al iniciar, con `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`, y su clave se guarda cifrada con `password_hash`.
 - `.dockerignore` evita copiar secretos y archivos innecesarios a la imagen.
 - MySQL no publica su puerto: solo es accesible desde la red `red-canina`.
@@ -120,3 +130,24 @@ También se puede abrir <http://localhost:8080/estado.php> en el navegador.
 ## Integración continua
 
 El workflow `.github/workflows/docker-ci.yml` se ejecuta en cada `push` y `pull request`. Valida el Compose, revisa la sintaxis PHP, construye las imágenes, levanta los contenedores, corre `scripts/probar-comunicacion.sh` y apaga todo. El resultado se ve en la pestaña **Actions**.
+
+## Integración continua con Jenkins (Entrega 2)
+
+Jenkins corre en un contenedor (`jenkins/jenkins:lts-jdk21` con un volumen) y se configura como código con `jenkins/jenkins.yaml`: crea el usuario, guarda las credenciales y crea el job `atencion-canina`, que toma el `Jenkinsfile` de este repositorio.
+
+```bash
+cd jenkins
+cp .env.example .env      # y cambiar las claves
+docker compose up -d --build
+```
+
+Abrir <http://localhost:8081> y entrar con `JENKINS_ADMIN_USER` y `JENKINS_ADMIN_PASSWORD`.
+
+| Etapa | Qué hace |
+| --- | --- |
+| Checkout | Descarga el código de GitHub |
+| Build | Crea el `.env` con las credenciales guardadas en Jenkins y construye las imágenes de `app` y `db` |
+| Test | Revisa la sintaxis PHP, levanta los dos contenedores y ejecuta `scripts/prueba-ci.sh`, que verifica la comunicación por el nombre `db`; si algo falla, el build falla |
+| post | Muestra los registros si falló y siempre apaga los contenedores y borra el `.env` |
+
+El pipeline se dispara solo con **Poll SCM**: Jenkins revisa GitHub cada 2 minutos y construye cuando hay un commit nuevo.

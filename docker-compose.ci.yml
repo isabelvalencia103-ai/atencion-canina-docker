@@ -1,0 +1,11 @@
+# Ajustes SOLO para el pipeline de Jenkins.
+# Se combina con docker-compose.yml (COMPOSE_FILE en el Jenkinsfile).
+# Usa una red y un volumen con nombres propios para no chocar con los
+# contenedores que la estudiante tenga corriendo en su equipo, ni borrar sus datos.
+networks:
+  red-canina:
+    name: red-canina-ci
+
+volumes:
+  datos-mysql:
+    name: datos-mysql-ci
