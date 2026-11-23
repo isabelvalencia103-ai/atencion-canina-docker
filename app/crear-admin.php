@@ -8,7 +8,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 $host = getenv("DB_HOST");
 $conn = null;
 for ($i = 1; $i <= 30; $i++) {
-    $conn = @new mysqli($host, getenv("DB_USER"), getenv("DB_PASSWORD"), getenv("DB_NAME"), (int) (getenv("DB_PORT") ?: 3306));
+    $conn = @new mysqli($host, getenv("MYSQL_USER"), getenv("MYSQL_PASSWORD"), getenv("MYSQL_DATABASE"), (int) (getenv("DB_PORT") ?: 3306));
     if (!$conn->connect_error) {
         break;
     }

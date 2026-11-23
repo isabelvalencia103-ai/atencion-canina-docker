@@ -1,10 +1,15 @@
 name: atencion-canina
 
+# Este archivo NO contiene contraseñas ni usuarios.
+# Todas las credenciales se cargan desde el archivo .env (env_file), que está en .gitignore
+# y nunca se sube al repositorio. Para crearlo: copiar .env.example como .env.
+
 services:
   # Servicio 1: la aplicacion web (PHP + Apache)
   app:
     build: ./app
     image: atencion-canina-app:1.0
+    env_file: .env
     ports:
       - "${APP_PORT:-8080}:80"
     environment:
@@ -12,11 +17,6 @@ services:
       # no por localhost ni por una IP fija
       DB_HOST: db
       DB_PORT: "3306"
-      DB_NAME: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE en el archivo .env}
-      DB_USER: ${MYSQL_USER:?Falta MYSQL_USER en el archivo .env}
-      DB_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD en el archivo .env}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:?Falta ADMIN_EMAIL en el archivo .env}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Falta ADMIN_PASSWORD en el archivo .env}
     depends_on:
       db:
         condition: service_healthy
@@ -26,21 +26,16 @@ services:
 
   # Servicio 2: la base de datos MySQL
   db:
-    image: mysql:8.4
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en el archivo .env}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE en el archivo .env}
-      MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER en el archivo .env}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD en el archivo .env}
-      TZ: America/Bogota
+    # Imagen propia basada en mysql:8.4 que incluye el esquema y los datos iniciales
+    build: ./db
+    image: atencion-canina-db:1.0
+    env_file: .env
     volumes:
       # Volumen: los datos sobreviven aunque se borre el contenedor
       - datos-mysql:/var/lib/mysql
-      # Esquema y datos iniciales (solo se ejecutan la primera vez)
-      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Por TCP (127.0.0.1): solo pasa cuando MySQL termino de inicializar
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
       timeout: 5s
       retries: 20
