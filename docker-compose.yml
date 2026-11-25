@@ -15,7 +15,7 @@ services:
     environment:
       # La app se conecta a MySQL por el NOMBRE DEL SERVICIO ("db"),
       # no por localhost ni por una IP fija
-      DB_HOST: localhost
+      DB_HOST: db
       DB_PORT: "3306"
     depends_on:
       db:
