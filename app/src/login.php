@@ -23,7 +23,7 @@
         <form action="validate_login.php" method="POST">
             <input type="email" name="correo" placeholder="Correo" required>
             <input type="password" name="password" placeholder="Contraseña" required>
-            <button type="submit">Ingresar</button>
+            <button type="submit">Entrar</button>
         </form>
     </div>
 </div>
