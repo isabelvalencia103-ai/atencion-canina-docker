@@ -1,4 +1,4 @@
-// Pipeline de integracion continua de Atencion Canina (Entrega 2).
+// Pipeline de integracion continua de Atencion Canina (Entregas 2 y 3).
 // Etapas: Checkout -> Build -> Test, y un bloque post.
 // Las contrasenas NO estan en este archivo: se leen de las credenciales guardadas en Jenkins.
 pipeline {
@@ -34,6 +34,13 @@ pipeline {
             steps {
                 checkout scm
                 sh 'git log -1 --format="Commit %h de %an: %s"'
+                // Mejora de la retroalimentacion de la Entrega 2: cada build etiqueta sus imagenes
+                // con su numero de build y su commit, en vez de la etiqueta fija 1.0.
+                script {
+                    env.COMMIT_CORTO = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
+                    env.IMAGE_TAG = "build-${env.BUILD_NUMBER}"
+                }
+                echo "Las imagenes de este build se etiquetan como ${env.IMAGE_TAG} y commit-${env.COMMIT_CORTO}"
             }
         }
 
@@ -60,8 +67,14 @@ pipeline {
                 sh 'docker compose config --quiet'
                 // Construye las imagenes de los DOS servicios: app (PHP) y db (MySQL)
                 sh 'docker compose build'
-                sh 'docker image ls atencion-canina-app:1.0'
-                sh 'docker image ls atencion-canina-db:1.0'
+                // Segunda etiqueta: el commit que genero la imagen
+                sh '''
+                    for servicio in app db; do
+                      docker tag "atencion-canina-$servicio:$IMAGE_TAG" "atencion-canina-$servicio:commit-$COMMIT_CORTO"
+                    done
+                    docker image ls --filter reference='atencion-canina-*' --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.CreatedSince}}' | head -n 9
+                    docker image inspect "atencion-canina-app:$IMAGE_TAG" --format 'Etiquetas internas de la imagen: {{json .Config.Labels}}'
+                '''
             }
         }
 
@@ -69,7 +82,7 @@ pipeline {
             steps {
                 // Prueba 1: sintaxis de todos los archivos PHP dentro de la imagen construida
                 sh '''
-                    docker run --rm --entrypoint sh atencion-canina-app:1.0 -c \
+                    docker run --rm --entrypoint sh "atencion-canina-app:$IMAGE_TAG" -c \
                       'for f in /var/www/html/*.php /usr/local/bin/crear-admin.php; do php -l "$f" || exit 1; done'
                 '''
                 // Prueba 2: levanta los dos contenedores y espera a que esten sanos
@@ -82,7 +95,7 @@ pipeline {
 
     post {
         success {
-            echo 'BUILD EXITOSO: las imagenes se construyeron y los contenedores se comunican por el nombre del servicio "db".'
+            echo "BUILD EXITOSO: imagenes ${env.IMAGE_TAG} (commit ${env.COMMIT_CORTO}) construidas y los contenedores se comunican por el nombre del servicio db."
         }
         failure {
             echo 'BUILD FALLIDO: revisa la etapa en rojo. Registros de los contenedores:'

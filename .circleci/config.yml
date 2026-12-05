@@ -1,0 +1,80 @@
+# Pipeline de Atencion Canina en CircleCI (servicio de CI en la nube 1).
+# Mismo flujo que Jenkins: descargar, construir las dos imagenes y probar la comunicacion.
+# Se ejecuta en cada push a cualquier rama y en cada pull request.
+version: 2.1
+
+jobs:
+  construir-y-probar:
+    # Maquina virtual Ubuntu 24.04 de CircleCI: trae Docker y Docker Compose v2
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+    environment:
+      # Etiqueta de las imagenes: numero de build de CircleCI
+      IMAGE_TAG: circleci-<< pipeline.number >>
+    steps:
+      - checkout
+
+      - run:
+          name: Datos del commit y version de Docker
+          command: |
+            git log -1 --format="Commit %h de %an: %s"
+            echo "export COMMIT_CORTO=$(git rev-parse --short HEAD)" >> "$BASH_ENV"
+            docker --version
+            docker compose version
+
+      - run:
+          name: Crear .env de prueba con claves aleatorias
+          command: bash scripts/crear-env-ci.sh
+
+      - run:
+          name: Validar docker-compose.yml
+          command: docker compose config --quiet
+
+      - run:
+          name: Construir las imagenes de app y db
+          command: |
+            docker compose build
+            docker image ls --filter reference='atencion-canina-*'
+
+      - run:
+          name: Revisar la sintaxis de los archivos PHP
+          command: |
+            docker run --rm --entrypoint sh "atencion-canina-app:$IMAGE_TAG" -c \
+              'for f in /var/www/html/*.php /usr/local/bin/crear-admin.php; do php -l "$f" || exit 1; done'
+
+      - run:
+          name: Levantar los contenedores y esperar a que esten sanos
+          command: docker compose up -d --wait --wait-timeout 180
+
+      - run:
+          name: Prueba de comunicacion por el nombre del servicio db
+          command: bash scripts/prueba-ci.sh
+
+      - run:
+          name: Prueba de ida y vuelta (login, registro y lectura de un canino)
+          command: bash scripts/probar-comunicacion.sh
+
+      - run:
+          name: Guardar los registros si algo fallo
+          when: on_fail
+          command: |
+            mkdir -p registros
+            docker compose ps -a | tee registros/contenedores.txt
+            docker compose logs --no-color > registros/logs.txt || true
+            tail -n 40 registros/logs.txt
+
+      - store_artifacts:
+          path: registros
+
+      - run:
+          name: Apagar y limpiar
+          when: always
+          command: |
+            docker compose down -v --remove-orphans || true
+            rm -f .env
+
+workflows:
+  integracion-continua:
+    jobs:
+      - construir-y-probar

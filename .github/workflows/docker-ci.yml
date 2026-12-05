@@ -1,7 +1,13 @@
+# Pipeline de Atencion Canina en GitHub Actions (servicio de CI en la nube 2).
+# 1) construir-y-probar: mismo flujo que Jenkins y CircleCI, en cada push y pull request.
+# 2) publicar: si las pruebas pasan, publica las dos imagenes en GitHub Container Registry
+#    (en cada push a main y en cada version etiquetada vX.Y.Z).
 name: Docker CI
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*.*.*']
   pull_request:
 
 permissions:
@@ -10,21 +16,32 @@ permissions:
 jobs:
   construir-y-probar:
     runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: gha-${{ github.run_number }}
     steps:
       - name: Descargar el codigo
         uses: actions/checkout@v7
 
-      - name: Crear .env de prueba a partir de .env.example
-        run: cp .env.example .env
+      - name: Datos del commit
+        run: |
+          git log -1 --format="Commit %h de %an: %s"
+          echo "COMMIT_CORTO=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - name: Crear .env de prueba con claves aleatorias
+        run: bash scripts/crear-env-ci.sh
 
       - name: Validar docker-compose.yml
         run: docker compose config --quiet
 
-      - name: Revisar sintaxis de los archivos PHP
-        run: docker run --rm -v "$PWD/app:/app" php:8.3-apache sh -c 'for f in /app/src/*.php /app/crear-admin.php; do php -l "$f" || exit 1; done'
+      - name: Construir las imagenes de app y db
+        run: |
+          docker compose build
+          docker image ls --filter reference='atencion-canina-*'
 
-      - name: Construir las imagenes
-        run: docker compose build
+      - name: Revisar la sintaxis de los archivos PHP
+        run: |
+          docker run --rm --entrypoint sh "atencion-canina-app:$IMAGE_TAG" -c \
+            'for f in /var/www/html/*.php /usr/local/bin/crear-admin.php; do php -l "$f" || exit 1; done'
 
       - name: Levantar los contenedores y esperar a que esten sanos
         run: docker compose up -d --wait --wait-timeout 180
@@ -34,13 +51,66 @@ jobs:
           docker compose ps
           docker network inspect red-canina --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
 
-      - name: Probar la comunicacion de ida y vuelta
+      - name: Prueba de comunicacion por el nombre del servicio db
+        run: bash scripts/prueba-ci.sh
+
+      - name: Prueba de ida y vuelta (login, registro y lectura de un canino)
         run: bash scripts/probar-comunicacion.sh
 
       - name: Mostrar logs si algo fallo
         if: failure()
-        run: docker compose logs
+        run: docker compose logs --tail 60
 
       - name: Apagar y limpiar
         if: always()
-        run: docker compose down -v
+        run: |
+          docker compose down -v --remove-orphans || true
+          rm -f .env
+
+  publicar:
+    needs: construir-y-probar
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRO: ghcr.io/${{ github.repository_owner }}
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v7
+
+      - name: Iniciar sesion en GitHub Container Registry
+        # GITHUB_TOKEN lo crea GitHub para cada ejecucion: no hay claves guardadas en el repositorio
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Construir y publicar las imagenes
+        run: |
+          COMMIT_CORTO="${GITHUB_SHA::7}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            ETIQUETAS="${GITHUB_REF_NAME#v} latest"      # ejemplo: 1.2.0 y latest
+          else
+            ETIQUETAS="main commit-$COMMIT_CORTO"
+          fi
+          for servicio in app db; do
+            imagen="$REGISTRO/atencion-canina-$servicio"
+            argumentos=()
+            for etiqueta in $ETIQUETAS; do argumentos+=(-t "$imagen:$etiqueta"); done
+            docker build "${argumentos[@]}" \
+              --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+              --label "org.opencontainers.image.revision=$COMMIT_CORTO" \
+              --label "org.opencontainers.image.description=Atencion Canina: servicio $servicio" \
+              "./$servicio"
+            for etiqueta in $ETIQUETAS; do
+              docker push "$imagen:$etiqueta"
+              echo "Publicada: $imagen:$etiqueta"
+            done
+          done
+
+      - name: Resumen
+        run: |
+          {
+            echo "### Imagenes publicadas en GitHub Container Registry"
+            echo "- \`$REGISTRO/atencion-canina-app\`"
+            echo "- \`$REGISTRO/atencion-canina-db\`"
+          } >> "$GITHUB_STEP_SUMMARY"

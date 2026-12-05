@@ -7,8 +7,14 @@ name: atencion-canina
 services:
   # Servicio 1: la aplicacion web (PHP + Apache)
   app:
-    build: ./app
-    image: atencion-canina-app:1.0
+    build:
+      context: ./app
+      labels:
+        # Commit y build que generaron la imagen (los pone Jenkins; en el equipo quedan "local")
+        org.opencontainers.image.revision: "${COMMIT_CORTO:-local}"
+        atencion-canina.build: "${IMAGE_TAG:-local}"
+    # Etiqueta de la imagen: en Jenkins es build-<numero>; en el equipo, 1.0
+    image: atencion-canina-app:${IMAGE_TAG:-1.0}
     env_file: .env
     ports:
       - "${APP_PORT:-8080}:80"
@@ -27,8 +33,12 @@ services:
   # Servicio 2: la base de datos MySQL
   db:
     # Imagen propia basada en mysql:8.4 que incluye el esquema y los datos iniciales
-    build: ./db
-    image: atencion-canina-db:1.0
+    build:
+      context: ./db
+      labels:
+        org.opencontainers.image.revision: "${COMMIT_CORTO:-local}"
+        atencion-canina.build: "${IMAGE_TAG:-local}"
+    image: atencion-canina-db:${IMAGE_TAG:-1.0}
     env_file: .env
     volumes:
       # Volumen: los datos sobreviven aunque se borre el contenedor

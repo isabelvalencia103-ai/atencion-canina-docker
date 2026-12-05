@@ -1,6 +1,6 @@
 # Atención Canina con Docker
 
-Sistema web de una veterinaria (citas, caninos, servicios y facturas), contenerizado para la Entrega 1 (Escenario 3) del módulo Énfasis Profesional I (Integración Continua).
+Sistema web de una veterinaria (citas, caninos, servicios y facturas), contenerizado e integrado con Jenkins, CircleCI y GitHub Actions para el módulo Énfasis Profesional I (Integración Continua).
 
 Son dos contenedores comunicados entre sí:
 
@@ -9,7 +9,10 @@ Son dos contenedores comunicados entre sí:
 
 La app se conecta a MySQL por el **nombre del servicio** (`db`) dentro de la red propia `red-canina`, nunca por `localhost` ni por una IP fija.
 
-![Docker CI](../../actions/workflows/docker-ci.yml/badge.svg)
+[![GitHub Actions](https://github.com/isabelvalencia103-ai/atencion-canina-docker/actions/workflows/docker-ci.yml/badge.svg)](https://github.com/isabelvalencia103-ai/atencion-canina-docker/actions/workflows/docker-ci.yml)
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/isabelvalencia103-ai/atencion-canina-docker/tree/main.svg?style=shield)](https://app.circleci.com/pipelines/github/isabelvalencia103-ai/atencion-canina-docker)
+
+Versión actual: **1.2.0**. Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
 ## Arquitectura
 
@@ -24,8 +27,8 @@ flowchart LR
 
 | Servicio | Imagen | Papel | Puerto |
 | --- | --- | --- | --- |
-| `app` | `atencion-canina-app:1.0` (construida desde `php:8.3-apache`) | Aplicación web: login, citas, caninos, facturas | 8080 del equipo → 80 del contenedor |
-| `db` | `atencion-canina-db:1.0` (construida desde `mysql:8.4`) | Base de datos con esquema inicial y volumen persistente | 3306 solo dentro de la red |
+| `app` | `atencion-canina-app:1.0` en el equipo (construida desde `php:8.3-apache`) | Aplicación web: login, citas, caninos, facturas | 8080 del equipo → 80 del contenedor |
+| `db` | `atencion-canina-db:1.0` en el equipo (construida desde `mysql:8.4`) | Base de datos con esquema inicial y volumen persistente | 3306 solo dentro de la red |
 
 ## Estructura
 
@@ -54,9 +57,13 @@ atencion-canina-docker/
 │   └── .env.example            # Plantilla de claves de Jenkins (sin secretos reales)
 ├── scripts/
 │   ├── probar-comunicacion.sh  # Prueba de ida y vuelta desde el equipo
-│   └── prueba-ci.sh            # Prueba de ida y vuelta para Jenkins
+│   ├── prueba-ci.sh            # Prueba por el nombre del servicio (Jenkins y nube)
+│   └── crear-env-ci.sh         # .env con claves aleatorias para CircleCI y GitHub Actions
+├── .circleci/
+│   └── config.yml              # Pipeline de CircleCI
 ├── .github/workflows/
-│   └── docker-ci.yml           # Pipeline de GitHub Actions
+│   └── docker-ci.yml           # Pipeline de GitHub Actions + publicación en GHCR
+├── CHANGELOG.md                # Historial de cambios por versión
 ├── Jenkinsfile                 # Pipeline de Jenkins: Checkout, Build, Test y post
 ├── docker-compose.yml          # Orquestación de los dos servicios
 ├── docker-compose.ci.yml       # Red y volumen propios para el pipeline de Jenkins
@@ -127,9 +134,27 @@ También se puede abrir <http://localhost:8080/estado.php> en el navegador.
 - `depends_on` con `condition: service_healthy` y healthchecks en los dos servicios.
 - Volumen `datos-mysql` para que los datos sobrevivan a los reinicios.
 
-## Integración continua
+## Integración continua en la nube
 
-El workflow `.github/workflows/docker-ci.yml` se ejecuta en cada `push` y `pull request`. Valida el Compose, revisa la sintaxis PHP, construye las imágenes, levanta los contenedores, corre `scripts/probar-comunicacion.sh` y apaga todo. El resultado se ve en la pestaña **Actions**.
+Los dos servicios en la nube hacen el mismo flujo que Jenkins en cada `push` y `pull request`: crean un `.env` con claves aleatorias, validan el Compose, construyen las imágenes de `app` y `db`, revisan la sintaxis PHP, levantan los contenedores, ejecutan `scripts/prueba-ci.sh` y `scripts/probar-comunicacion.sh`, y apagan todo.
+
+| Servicio | Archivo | Qué más hace | Dónde se ve |
+| --- | --- | --- | --- |
+| CircleCI | `.circleci/config.yml` | Guarda los registros como *artifacts* si algo falla | [app.circleci.com](https://app.circleci.com/pipelines/github/isabelvalencia103-ai/atencion-canina-docker) |
+| GitHub Actions | `.github/workflows/docker-ci.yml` | Si las pruebas pasan, **publica las imágenes** en GitHub Container Registry | Pestaña [Actions](https://github.com/isabelvalencia103-ai/atencion-canina-docker/actions) y [Packages](https://github.com/isabelvalencia103-ai?tab=packages&repo_name=atencion-canina-docker) |
+
+Imágenes publicadas:
+
+```bash
+docker pull ghcr.io/isabelvalencia103-ai/atencion-canina-app:latest
+docker pull ghcr.io/isabelvalencia103-ai/atencion-canina-db:latest
+```
+
+Etiquetas de las imágenes: `build-<n>` y `commit-<sha>` en Jenkins, `circleci-<n>` en CircleCI, `gha-<n>` en GitHub Actions, y `X.Y.Z`, `latest`, `main` y `commit-<sha>` en GitHub Container Registry. Cada imagen guarda su commit en la etiqueta interna `org.opencontainers.image.revision`.
+
+## Versiones
+
+El proyecto usa versionado semántico. Cada entrega tiene su etiqueta en GitHub y su sección en [CHANGELOG.md](CHANGELOG.md): `v1.0.0` (Entrega 1), `v1.0.1` (corrección de credenciales), `v1.1.0` (Jenkins) y `v1.2.0` (CI en la nube).
 
 ## Integración continua con Jenkins (Entrega 2)
 
@@ -149,5 +174,7 @@ Abrir <http://localhost:8081> y entrar con `JENKINS_ADMIN_USER` y `JENKINS_ADMIN
 | Build | Crea el `.env` con las credenciales guardadas en Jenkins y construye las imágenes de `app` y `db` |
 | Test | Revisa la sintaxis PHP, levanta los dos contenedores y ejecuta `scripts/prueba-ci.sh`, que verifica la comunicación por el nombre `db`; si algo falla, el build falla |
 | post | Muestra los registros si falló y siempre apaga los contenedores y borra el `.env` |
+
+Cada build etiqueta sus imágenes con su número y su commit, por ejemplo `atencion-canina-app:build-12` y `atencion-canina-app:commit-95e6fc6`, para saber qué build generó cada imagen.
 
 El pipeline se dispara solo con **Poll SCM**: Jenkins revisa GitHub cada 2 minutos y construye cuando hay un commit nuevo.
